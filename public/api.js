@@ -39,12 +39,9 @@ function localAdapter() {
 }
 
 async function seedDemo(api, store) {
-  if (await store.get("demo-seeded8")) return;
+  if (await store.get("demo-seeded9")) return;
   for (const k of await store.list("")) await store.del(k);
-  await api.handle("POST", "/admin/discounts", {}, { discounts: [
-    { title: "Утро будни", percent: 20, days: [1, 2, 3, 4, 5], from: 8, to: 12 },
-    { title: "Поздний вечер", percent: 15, from: 22, to: 24 },
-  ] }, { admin: "demo" });
+
   const t = dayKey(Date.now());
   const A = { admin: "demo" };
   const mk = (date, fieldId, hours, name, phone, status, weeks = 1) =>
@@ -79,7 +76,7 @@ async function seedDemo(api, store) {
       }
     }
   }
-  await store.set("demo-seeded8", true);
+  await store.set("demo-seeded9", true);
 }
 
 async function detect() {

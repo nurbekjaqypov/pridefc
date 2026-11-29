@@ -36,12 +36,12 @@ export const DEFAULT_CONFIG = {
     { id: "zav2", locationId: "za", kind: "volleyball", name: "Волейбол 2", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav3", locationId: "za", kind: "volleyball", name: "Волейбол 3", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
   ],
-  v: 4,
+  v: 5,
 };
 
 const TZ = 5 * 3600e3; // Алматы, UTC+5
 
-export const CONFIG_V = 4;
+export const CONFIG_V = 5;
 
 // Особенности площадок — показываются клиенту иконками в карточке адреса.
 export const FEATURES = {
@@ -165,6 +165,11 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
       const locations = saved.locations.map((l) => l.id === "za"
         ? { ...l, features: [...new Set([...(l.features || []), "shower", "locker"])] } : l);
       saved = { ...saved, locations, v: 4 };
+      await store.set("config", saved);
+    }
+    if (saved.fields && saved.v === 4) {
+      // v5: убрать все скидки (новые можно завести во вкладке «Скидки»)
+      saved = { ...saved, discounts: [], v: 5 };
       await store.set("config", saved);
     }
     const c = { ...DEFAULT_CONFIG, ...saved, fields: saved.fields || DEFAULT_CONFIG.fields, locations: saved.locations?.length ? saved.locations : DEFAULT_CONFIG.locations };

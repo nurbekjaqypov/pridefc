@@ -314,3 +314,29 @@ h2:has(.step)::before { display: none; }
 .feat.key { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); color: #fff; font-weight: 700; }
 .feat.key svg { color: var(--accent); }
 .pitches[style*="--n:2"] .pitch:not(.on) .pl b::after { content: " · выбрать"; font-weight: 500; color: #b9c2be; font-size: 11px; }
+
+/* план арены сверху */
+.thumb { flex: 0 0 auto; width: 64px; height: 44px; }
+.loc.on .thumb rect:first-child { stroke: #fff; }
+.arena {
+  position: relative; margin-top: 18px; padding: 20px 8px 8px; border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 8px, transparent 8px 16px), rgba(0, 0, 0, 0.28);
+}
+.arena-tab {
+  position: absolute; top: -13px; left: 14px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 11px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: #1f2523; border: 1px solid rgba(255, 255, 255, 0.3); color: var(--text);
+}
+.arena-tab svg { color: var(--accent); }
+.arena-tab .sep { color: var(--muted); }
+.arena .pitches { background: none; border: 0; padding: 0; }
+.or { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.15); }
+.rooms { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 6px; }
+.room {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 6px; border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.03); font-size: 12px; color: #d5dbd8; font-weight: 500;
+}
+.room svg { color: var(--accent); }
+.loc span em { white-space: nowrap; }

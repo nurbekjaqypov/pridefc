@@ -85,7 +85,11 @@ export const rangeLabel = (hours) => {
 };
 export const money = (n) => Math.round(n || 0).toLocaleString("ru-RU").replace(/,/g, " ") + " ₸";
 
+// Час 24, 25… — это 00:00, 01:00 следующего дня (бронь через полночь).
+export const norm = (date, h) => (h >= 24 ? [addDays(date, 1), h - 24] : [date, h]);
+
 export function priceFor(field, date, h) {
+  if (h >= 24) [date, h] = norm(date, h);
   const wd = weekday(date);
   if ((wd === 0 || wd === 6) && field.priceWeekend) return +field.priceWeekend;
   return h >= +field.eveningFrom ? +field.priceEvening : +field.priceDay;
@@ -107,6 +111,7 @@ export function discountFor(cfg, fieldId, date, h) {
 }
 
 export function priceInfo(cfg, field, date, h) {
+  if (h >= 24) [date, h] = norm(date, h);
   const base = priceFor(field, date, h);
   const d = discountFor(cfg, field.id, date, h);
   const price = d ? Math.round((base * (100 - d.percent)) / 100 / 100) * 100 : base;
@@ -189,21 +194,22 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
 
   const slotKey = (date, f, h) => `slot/${date}/${f}/${h}`;
 
-  async function lockOne(date, f, h, id, exp) {
+  async function lockOne(bdate, f, h0, id, exp) {
+    const [date, h] = norm(bdate, h0);
     const key = slotKey(date, f, h);
     for (let attempt = 0; attempt < 3; attempt++) {
-      const r = await store.set(key, { id, exp }, { onlyIfNew: true });
+      const r = await store.set(key, { id, exp, d: bdate }, { onlyIfNew: true });
       if (r?.modified !== false) return true;
       const cur = await store.getE(key);
       if (!cur) continue;
       if (cur.data?.id === id) return true;
       let stale = cur.data?.exp && cur.data.exp <= now();
       if (!stale) {
-        const other = await store.get(`bk/${date}/${cur.data?.id}`);
+        const other = await store.get(`bk/${cur.data?.d || date}/${cur.data?.id}`);
         stale = !other || !live(other);
       }
       if (!stale) return false;
-      const r2 = await store.set(key, { id, exp }, { onlyIfMatch: cur.etag });
+      const r2 = await store.set(key, { id, exp, d: bdate }, { onlyIfMatch: cur.etag });
       if (r2?.modified !== false) return true;
     }
     return false;
@@ -223,8 +229,9 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
   }
 
   async function releasePairs(b, pairs) {
-    for (const [u, h] of pairs) {
-      const key = slotKey(b.date, u, h);
+    for (const [u, h0] of pairs) {
+      const [d, h] = norm(b.date, h0);
+      const key = slotKey(d, u, h);
       const cur = await store.get(key);
       if (cur && cur.id === b.id) await store.del(key);
     }
@@ -245,9 +252,14 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
     if (!field) return "Поле не найдено";
     if (!Array.isArray(hours) || !hours.length) return "Выберите время";
     if (new Set(hours).size !== hours.length) return "Повтор часов";
+    const night = cfg.open === 0 && cfg.close === 24; // круглосуточно — можно продолжить бронь после полуночи
     for (const h of hours) {
-      if (!Number.isInteger(h) || h < cfg.open || h >= cfg.close) return "Время вне графика работы";
+      if (!Number.isInteger(h) || h < cfg.open || h >= (night ? 30 : cfg.close)) return "Время вне графика работы";
       if (publicSide && slotStart(date, h) <= now()) return "Это время уже прошло";
+    }
+    if (hours.some((h) => h >= 24)) {
+      const s = [...hours].sort((a, b) => a - b);
+      if (s[0] >= 24 || s.some((h, i) => i && h !== s[i - 1] + 1)) return "Ночные часы можно взять только подряд, продолжая бронь до 00:00";
     }
     if (publicSide) {
       const today = dayKey(now());
@@ -279,18 +291,31 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
     "GET /day": async (q) => {
       if (!isDate(q.date)) return err(400, "Неверная дата");
       const cfg = await getConfig();
-      const bks = (await dayBookings(q.date)).filter((b) => b.live);
+      const next = addDays(q.date, 1);
+      const [prevB, curB, nextB] = (await Promise.all([addDays(q.date, -1), q.date, next].map(dayBookings))).map((l) => l.filter((b) => b.live));
+      const uB = (b) => (b.units?.length ? b.units : unitsOf(cfg, b.fieldId));
+      // занятые часы конкретной даты: свои брони + «хвосты» вчерашних броней после полуночи
+      const occ = (own, prev, mine) => new Set([
+        ...own.filter((b) => clash(uB(b), mine)).flatMap((b) => b.hours.filter((h) => h < 24)),
+        ...prev.filter((b) => clash(uB(b), mine)).flatMap((b) => b.hours.filter((h) => h >= 24).map((h) => h - 24)),
+      ]);
+      const nightOn = cfg.open === 0 && cfg.close === 24;
       const fields = cfg.fields.filter((f) => f.active !== false).map((f) => {
         const mine = unitsOf(cfg, f.id);
-        const busy = new Set(bks.filter((b) => clash(b.units?.length ? b.units : unitsOf(cfg, b.fieldId), mine)).flatMap((b) => b.hours));
+        const busy = occ(curB, prevB, mine);
         const slots = [];
         for (let h = cfg.open; h < cfg.close; h++) {
           slots.push({ h, ...priceInfo(cfg, f, q.date, h), state: slotStart(q.date, h) <= now() ? "past" : busy.has(h) ? "busy" : "free" });
         }
-        return { id: f.id, locationId: f.locationId, kind: f.kind || "football", shared: !!f.units?.length, name: f.name, note: f.note, slots };
+        const night = [];
+        if (nightOn) {
+          const nb = occ(nextB, curB, mine);
+          for (let h = 0; h < 6; h++) night.push({ h: 24 + h, ...priceInfo(cfg, f, next, h), state: slotStart(next, h) <= now() ? "past" : nb.has(h) ? "busy" : "free" });
+        }
+        return { id: f.id, locationId: f.locationId, kind: f.kind || "football", shared: !!f.units?.length, name: f.name, note: f.note, slots, night };
       });
       const promos = promosForDay(cfg, q.date).map(({ title, percent, from, to, fields }) => ({ title, percent, from, to, fields }));
-      return ok({ date: q.date, fields, promos });
+      return ok({ date: q.date, next, fields, promos });
     },
 
     "POST /book": async (_q, body) => {
@@ -400,7 +425,9 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
 
     "GET /admin/day": async (q) => {
       if (!isDate(q.date)) return err(400, "Неверная дата");
-      return ok({ bookings: await dayBookings(q.date) });
+      // carry — вчерашние брони, которые продолжаются после полуночи на эту дату
+      const carry = (await dayBookings(addDays(q.date, -1))).filter((b) => b.hours.some((h) => h >= 24));
+      return ok({ bookings: await dayBookings(q.date), carry });
     },
 
     "GET /admin/pending": async () => {

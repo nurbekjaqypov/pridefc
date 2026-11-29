@@ -39,7 +39,7 @@ function localAdapter() {
 }
 
 async function seedDemo(api, store) {
-  if (await store.get("demo-seeded9")) return;
+  if (await store.get("demo-seeded10")) return;
   for (const k of await store.list("")) await store.del(k);
 
   const t = dayKey(Date.now());
@@ -76,7 +76,7 @@ async function seedDemo(api, store) {
       }
     }
   }
-  await store.set("demo-seeded9", true);
+  await store.set("demo-seeded10", true);
 }
 
 async function detect() {

@@ -198,11 +198,9 @@ function render() {
       ${promos.length ? `<div class="promo">🔥 ${promos.map((p) => `<span><b>−${p.percent}%</b> ${esc(p.title)} · ${hourLabel(p.from)}–${hourLabel(p.to)}</span>`).join("")}</div>` : ""}
       <h2 class="h2b"><i class="step">4</i>Время · ${dateLong(date)}${f ? ` · ${esc(f.name)}` : ""}</h2>
       ${f && free === 0 ? '<p class="empty">На этот день свободного времени нет — выберите другую дату</p>' : ""}
-      <div class="slots">${(f?.slots || []).filter((s) => s.state !== "past").map((s) => `
-        <button class="slot ${s.state} ${sel.has(s.h) ? "on" : ""}" data-h="${s.h}" ${s.state !== "free" ? "disabled" : ""}>
-          ${s.pct && s.state === "free" ? `<i class="stag">−${s.pct}%</i>` : ""}
-          <b>${hourLabel(s.h)}</b><span>${s.pct ? `<s>${money(s.base)}</s> ` : ""}${money(s.price)}</span>
-        </button>`).join("")}</div>
+      <div class="slots">${(f?.slots || []).filter((s) => s.state !== "past").map(slotBtn).join("")}</div>
+      ${f?.night?.length ? `<div class="night-h"><span>🌙 Ночь на ${dateLong(day.next)}</span><small>можно продолжить бронь после 23:00</small></div>
+      <div class="slots night">${f.night.filter((s) => s.state !== "past").map(slotBtn).join("")}</div>` : ""}
       <p class="muted" style="font-size:13px;margin:16px 0 0">Можно выбрать несколько часов подряд. ${cfg.prepayPercent ? `Для брони нужна предоплата ${cfg.prepayPercent}% через Kaspi, остаток — на месте.` : ""}</p>
     </section></div>`;
   document.querySelectorAll(".day").forEach((b) => b.onclick = () => { date = b.dataset.d; sel.clear(); loadDay(); });
@@ -213,7 +211,25 @@ function render() {
   document.querySelectorAll(".pitch").forEach((b) => b.onclick = () => { fieldId = b.dataset.f; sel.clear(); render(); });
   document.querySelectorAll(".slot.free").forEach((b) => b.onclick = () => {
     const h = +b.dataset.h;
-    sel.has(h) ? sel.delete(h) : sel.add(h);
+    const fl = locFields().find((x) => x.id === fieldId);
+    if (sel.has(h)) {
+      sel.delete(h);
+      // сняли 23:00 или ночной час — убираем и ночные часы после него, чтобы бронь осталась сплошной
+      [...sel].forEach((x) => { if (x >= 24 && (h === 23 || x > h)) sel.delete(x); });
+    } else if (h >= 24) {
+      if (sel.has(23)) {
+        // продолжаем бронь через полночь: добавляем все часы от 00:00 до выбранного
+        for (let x = 24; x <= h; x++) {
+          if (slotOf(fl, x)?.state !== "free") { toast(`${hourLabel(x)} уже занято`, true); render(); return; }
+          sel.add(x);
+        }
+      } else {
+        // ночь без 23:00 — это просто бронь на следующий день
+        date = day.next; sel.clear(); sel.add(h - 24);
+        toast(`Открыли ${dateLong(date)}`);
+        return loadDay();
+      }
+    } else sel.add(h);
     render();
   });
   const dd = $(".days"), on = $(".day.on");
@@ -222,10 +238,16 @@ function render() {
   renderBar();
 }
 
+const slotBtn = (s) => `
+  <button class="slot ${s.state} ${sel.has(s.h) ? "on" : ""}" data-h="${s.h}" ${s.state !== "free" ? "disabled" : ""}>
+    ${s.pct && s.state === "free" ? `<i class="stag">−${s.pct}%</i>` : ""}
+    <b>${hourLabel(s.h)}</b><span>${s.pct ? `<s>${money(s.base)}</s> ` : ""}${money(s.price)}</span>
+  </button>`;
+const slotOf = (f, h) => f.slots.find((x) => x.h === h) || (f.night || []).find((x) => x.h === h);
 function totals() {
   const f = locFields().find((x) => x.id === fieldId);
-  const total = [...sel].reduce((s, h) => s + (f.slots.find((x) => x.h === h)?.price || 0), 0);
-  const base = [...sel].reduce((s, h) => s + (f.slots.find((x) => x.h === h)?.base || 0), 0);
+  const total = [...sel].reduce((s, h) => s + (slotOf(f, h)?.price || 0), 0);
+  const base = [...sel].reduce((s, h) => s + (slotOf(f, h)?.base || 0), 0);
   return { total, save: base - total, prepay: Math.round((total * (cfg.prepayPercent || 0)) / 100) };
 }
 

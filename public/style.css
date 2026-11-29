@@ -344,3 +344,9 @@ h2:has(.step)::before { display: none; }
 /* iPhone: не прятать шапку под вырезом и строкой состояния */
 .top { padding-top: env(safe-area-inset-top, 0px); }
 .top .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ночь после 23:00 — продолжение брони на следующий день */
+.night-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 18px 0 2px; padding-top: 14px; border-top: 1px dashed rgba(255, 255, 255, 0.16); }
+.night-h span { font-size: 13px; font-weight: 700; color: #d5dbd8; }
+.night-h small { font-size: 12px; color: var(--muted); }
+.slots.night .slot:not(.on) { background: rgba(98, 120, 200, 0.07); border-color: rgba(140, 160, 230, 0.18); }

@@ -136,7 +136,7 @@ const STATUS = { hold: "Ждёт оплаты", prelim: "Чек прикрепл
 const SRC = { site: "сайт", admin: "админ" };
 
 let pass = loadLocal("pass");
-let cfg, loc = loadLocal("aloc"), view = "sched", date = dayKey(Date.now()), bookings = [], clients = [];
+let cfg, loc = loadLocal("aloc"), view = "sched", date = dayKey(Date.now()), bookings = [], carry = [], clients = [];
 
 const api = (m, p, o = {}) => call(m, p, { ...o, admin: pass });
 function toast(msg, bad) {
@@ -204,7 +204,8 @@ async function refreshPending() {
 // ---------- Расписание ----------
 async function loadSched(silent) {
   if (!silent) $("#app").innerHTML = '<p class="empty">Загрузка…</p>';
-  bookings = (await api("GET", "/admin/day", { query: { date } })).bookings;
+  const r = await api("GET", "/admin/day", { query: { date } });
+  bookings = r.bookings; carry = r.carry || [];
   schedView();
 }
 
@@ -213,6 +214,11 @@ function schedView() {
   const fields = cfg.fields.filter((f) => f.active !== false && f.locationId === loc);
   const ids = new Set(fields.map((f) => f.id));
   const act = bookings.filter((b) => b.live && ids.has(b.fieldId));
+  // что занимает часы ЭТОЙ даты: свои брони (до полуночи) + вчерашние брони, перешедшие за полночь
+  const occ = [
+    ...act.map((b) => ({ ...b, full: b.hours, hours: b.hours.filter((h) => h < 24) })),
+    ...carry.filter((b) => b.live && ids.has(b.fieldId)).map((b) => ({ ...b, full: b.hours, fromPrev: true, hours: b.hours.filter((h) => h >= 24).map((h) => h - 24) })),
+  ];
   const hoursSold = act.reduce((s, b) => s + b.hours.length, 0);
   const totalHours = fields.length * (cfg.close - cfg.open);
   const revenue = act.reduce((s, b) => s + b.total, 0);
@@ -221,14 +227,14 @@ function schedView() {
 
   let hourly = "";
   for (let h = cfg.open; h < cfg.close; h++) {
-    const n = act.filter((b) => b.hours.includes(h)).length;
+    const n = occ.filter((b) => b.hours.includes(h)).length;
     const pct = fields.length ? Math.round((n / fields.length) * 100) : 0;
     hourly += `<div class="c ${n ? "" : "z"}" title="${hourLabel(h)} — занято ${n} из ${fields.length}"><i style="height:${Math.max(pct, 4)}%"></i><span>${h % 24}</span></div>`;
   }
   const at = {}; // fieldId -> hour -> booking
-  for (const b of act) for (const h of b.hours) (at[b.fieldId] ||= {})[h] = b;
+  for (const b of occ) for (const h of b.hours) (at[b.fieldId] ||= {})[h] = b;
   const uB = (b) => (b.units?.length ? b.units : unitsOf(cfg, b.fieldId));
-  const blockedBy = (f, h) => act.find((b) => b.fieldId !== f.id && b.hours.includes(h) && clash(uB(b), unitsOf(cfg, f.id)));
+  const blockedBy = (f, h) => occ.find((b) => b.fieldId !== f.id && b.hours.includes(h) && clash(uB(b), unitsOf(cfg, f.id)));
   const skip = {};
   let rows = "";
   for (let h = cfg.open; h < cfg.close; h++) {
@@ -244,7 +250,7 @@ function schedView() {
         rows += `<td rowspan="${span}"><div class="bk ${b.status}" data-id="${b.id}">
           <b>${reg ? "★ " : ""}${esc(b.name)}</b>
           <span class="muted">${esc(b.phone || "")}</span><br>
-          <span class="muted">${rangeLabel(b.hours)} · ${money(b.total)}</span><br>
+          <span class="muted">${b.fromPrev ? `↪ с ${+b.date.slice(8)} ${MON[+b.date.slice(5, 7) - 1]} · ` : ""}${rangeLabel(b.full)} · ${money(b.total)}</span><br>
           <span class="pill ${b.status}" style="margin-top:4px">${STATUS[b.status]}</span>
         </div></td>`;
       } else if (blockedBy(f, h)) {
@@ -290,12 +296,15 @@ function schedView() {
   $("#today").onclick = () => { date = dayKey(Date.now()); loadSched(); };
   $("#dp").onchange = (e) => { if (e.target.value) { date = e.target.value; loadSched(); } };
   $$(".cell.free").forEach((c) => c.onclick = () => bookForm(c.dataset.f, +c.dataset.h));
-  $$("[data-id]").forEach((c) => c.onclick = () => bookingCard(bookings.find((b) => b.id === c.dataset.id)));
+  $$("[data-id]").forEach((c) => c.onclick = () => bookingCard([...bookings, ...carry].find((b) => b.id === c.dataset.id)));
 }
 
 function bookForm(fieldId, h0) {
   const fields = cfg.fields.filter((f) => f.active !== false && f.locationId === loc);
-  const busy = (fid) => new Set(bookings.filter((b) => b.live && clash(b.units?.length ? b.units : unitsOf(cfg, b.fieldId), unitsOf(cfg, fid))).flatMap((b) => b.hours));
+  const busy = (fid) => {
+    const hit = (b) => b.live && clash(b.units?.length ? b.units : unitsOf(cfg, b.fieldId), unitsOf(cfg, fid));
+    return new Set([...bookings.filter(hit).flatMap((b) => b.hours.filter((h) => h < 24)), ...carry.filter(hit).flatMap((b) => b.hours.filter((h) => h >= 24).map((h) => h - 24))]);
+  };
   let fid = fieldId, hrs = new Set([h0]);
   const draw = () => {
     const f = fields.find((x) => x.id === fid);
@@ -557,7 +566,7 @@ async function financeView() {
   // по часам
   const hrCnt = {};
   for (let h = cfg.open; h < cfg.close; h++) hrCnt[h] = 0;
-  S.live.forEach((b) => b.hours.forEach((h) => (hrCnt[h] = (hrCnt[h] || 0) + 1)));
+  S.live.forEach((b) => b.hours.forEach((h) => (hrCnt[h % 24] = (hrCnt[h % 24] || 0) + 1)));
   const hrCap = S.days * S.fields.length || 1;
   const hrBars = Object.entries(hrCnt).map(([h, n]) => `<div class="c ${n ? "" : "z"}" title="${hourLabel(+h)} — загрузка ${pct(n, hrCap)}%"><em>${pct(n, hrCap)}%</em><i style="height:${Math.max(pct(n, hrCap), 3)}%"></i><span>${+h % 24}</span></div>`).join("");
   // разрезы

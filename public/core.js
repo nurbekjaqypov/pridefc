@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG = {
     { id: "zh", name: "Жарокова 18б", address: "ул. Жарокова, 18б", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061219138?m=76.898251%2C43.243251%2F16.21" },
     { id: "mm", name: "Мамыр-1, 21б", address: "мкр. Мамыр-1, 21б", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061337855/76.845982%2C43.212012?m=76.845982%2C43.212012%2F16.21" },
     { id: "ut", name: "Утемисова 2/6", address: "ул. Утемисова, 2/6", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://go.2gis.com/EnEQT" },
-    { id: "za", name: "Жарокова 18а", address: "ул. Жарокова, 18а", features: ["indoor", "parquet", "futsal", "volley"], map: "https://go.2gis.com/dCg7N" },
+    { id: "za", name: "Жарокова 18а", address: "ул. Жарокова, 18а", features: ["indoor", "parquet", "futsal", "volley", "shower", "locker"], map: "https://go.2gis.com/dCg7N" },
   ],
   phone: "+7 700 000 00 00",
   open: 0,            // первый час работы (0 = круглосуточно с полуночи)
@@ -36,12 +36,12 @@ export const DEFAULT_CONFIG = {
     { id: "zav2", locationId: "za", kind: "volleyball", name: "Волейбол 2", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav3", locationId: "za", kind: "volleyball", name: "Волейбол 3", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
   ],
-  v: 3,
+  v: 4,
 };
 
 const TZ = 5 * 3600e3; // Алматы, UTC+5
 
-export const CONFIG_V = 3;
+export const CONFIG_V = 4;
 
 // Особенности площадок — показываются клиенту иконками в карточке адреса.
 export const FEATURES = {
@@ -158,6 +158,13 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
         ["zbf", "mmf", "utf"].includes(f.id) && f.name === "Футбольное поле" ? { ...f, name: "Поле 1", note: f.note || "7×7" } : f);
       for (const d of D.fields) if (!fields.some((f) => f.id === d.id)) fields.splice(fields.findIndex((f) => f.id === d.id.slice(0, -1)) + 1, 0, d);
       saved = { ...saved, locations, fields, v: 3 };
+      await store.set("config", saved);
+    }
+    if (saved.fields && saved.v === 3) {
+      // v4: на Жарокова 18а тоже есть душ и раздевалка
+      const locations = saved.locations.map((l) => l.id === "za"
+        ? { ...l, features: [...new Set([...(l.features || []), "shower", "locker"])] } : l);
+      saved = { ...saved, locations, v: 4 };
       await store.set("config", saved);
     }
     const c = { ...DEFAULT_CONFIG, ...saved, fields: saved.fields || DEFAULT_CONFIG.fields, locations: saved.locations?.length ? saved.locations : DEFAULT_CONFIG.locations };

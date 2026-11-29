@@ -302,3 +302,15 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .feat svg { color: var(--accent); flex: 0 0 auto; }
 .loc .feat { font-size: 12px; }
 @media (min-width: 920px) { .dash { grid-template-columns: 420px 1fr; } }
+
+/* шаги и подсказки выбора */
+h2 .step {
+  font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 800; letter-spacing: 0;
+}
+h2:has(.step)::before { display: none; }
+.pick { margin: -4px 0 12px; font-size: 14px; color: #dfe5e2; line-height: 1.4; }
+.pick b { color: var(--text); }
+.feat.key { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); color: #fff; font-weight: 700; }
+.feat.key svg { color: var(--accent); }
+.pitches[style*="--n:2"] .pitch:not(.on) .pl b::after { content: " · выбрать"; font-weight: 500; color: #b9c2be; font-size: 11px; }

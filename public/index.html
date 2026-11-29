@@ -109,7 +109,17 @@ const IC = {
   light: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
-const featHtml = (l) => (l.features || []).filter((k) => FEATURES[k]).map((k) => `<span class="feat">${icon(k)}${esc(FEATURES[k])}</span>`).join("");
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+const featHtml = (l) => {
+  const fs = cfg.fields.filter((f) => f.locationId === l.id && f.active !== false);
+  const foot = fs.filter((f) => (f.kind || "football") === "football").length;
+  const feats = (l.features || []).filter((k) => FEATURES[k]);
+  let key = "";
+  if (foot > 1) key = `<span class="feat key">${icon("s77")}${foot} ${plural(foot, "поле", "поля", "полей")}${feats.includes("s77") ? " 7×7" : ""} на выбор</span>`;
+  else if (fs.some((f) => f.units?.length)) key = `<span class="feat key">${icon("futsal")}Футзал или ${fs.filter((f) => f.kind === "volleyball").length}× волейбол</span>`;
+  const rest = feats.filter((k) => !(key && (k === "s77" || k === "futsal" || k === "volley")));
+  return key + rest.map((k) => `<span class="feat">${icon(k)}${esc(FEATURES[k])}</span>`).join("");
+};
 const fromPrice = (l) => {
   const ps = cfg.fields.filter((f) => f.locationId === l.id && f.active !== false).flatMap((f) => [+f.priceDay, +f.priceEvening, +f.priceWeekend].filter((x) => x > 0));
   return ps.length ? `от ${money(Math.min(...ps))}/ч` : "";
@@ -147,15 +157,19 @@ function render() {
     : '<p class="empty">Нет доступных полей</p>';
   const sharedNote = lf.some((x) => x.shared)
     ? `<p class="muted" style="font-size:12px;margin:10px 2px 0">Футзал — это вся арена. Когда идёт футзал, волейбольные площадки заняты, и наоборот.</p>` : "";
+  const curLoc = cfg.locations.find((x) => x.id === loc);
+  const pickNote = lf.length > 1 && !lf.some((x) => x.shared)
+    ? `<p class="pick">На ${esc(curLoc?.name || "этом адресе")} <b>${lf.length} ${plural(lf.length, "поле", "поля", "полей")}</b> рядом — нажмите на любое. Свободное время у каждого своё.</p>`
+    : lf.some((x) => x.shared) ? `<p class="pick">Можно взять <b>всю арену под футзал</b> или <b>одну из волейбольных площадок</b> — нажмите на нужную.</p>` : "";
   const free = f ? f.slots.filter((s) => s.state === "free").length : 0;
   const promos = (day.promos || []).filter((p) => !p.fields?.length || p.fields.includes(fieldId));
   $("#app").innerHTML = `<div class="dash">
-    <section class="panel a-loc"><h2>Адрес</h2>${locs}</section>
-    <section class="panel a-pitch"><h2>Поле</h2>${pitches}${sharedNote}</section>
+    <section class="panel a-loc"><h2><i class="step">1</i>Выберите адрес</h2>${locs}</section>
+    <section class="panel a-pitch"><h2><i class="step">2</i>Выберите поле</h2>${pickNote}${pitches}${sharedNote}</section>
     <section class="panel a-time">
-      <h2>Дата</h2><div class="days">${days.join("")}</div>
+      <h2><i class="step">3</i>Дата</h2><div class="days">${days.join("")}</div>
       ${promos.length ? `<div class="promo">🔥 ${promos.map((p) => `<span><b>−${p.percent}%</b> ${esc(p.title)} · ${hourLabel(p.from)}–${hourLabel(p.to)}</span>`).join("")}</div>` : ""}
-      <h2 class="h2b">Время · ${dateLong(date)}</h2>
+      <h2 class="h2b"><i class="step">4</i>Время · ${dateLong(date)}${f ? ` · ${esc(f.name)}` : ""}</h2>
       ${f && free === 0 ? '<p class="empty">На этот день свободного времени нет — выберите другую дату</p>' : ""}
       <div class="slots">${(f?.slots || []).filter((s) => s.state !== "past").map((s) => `
         <button class="slot ${s.state} ${sel.has(s.h) ? "on" : ""}" data-h="${s.h}" ${s.state !== "free" ? "disabled" : ""}>
@@ -240,7 +254,7 @@ async function showBooking(d, id, b) {
   $("#bar").hidden = true;
   const bl = cfg.locations.find((x) => x.id === b.locationId);
 
-  const head = `<h2>Ваша бронь</h2><div class="card">
+  const head = `<h2 class="nostep">Ваша бронь</h2><div class="card">
     <div class="row"><div class="grow"><b style="font-size:18px">${esc(b.locationName ? b.locationName + " · " : "")}${esc(b.fieldName)}</b>
     <div class="muted">${dateLong(b.date)} · ${rangeLabel(b.hours)}</div>
     ${bl ? `<div class="muted" style="font-size:13px;margin-top:4px">${esc(bl.address)} ${mapLink(bl)}</div>` : ""}</div>

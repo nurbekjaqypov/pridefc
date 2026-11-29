@@ -55,7 +55,7 @@ async function init() {
   if (await isDemo()) $("#demo").innerHTML = '<div class="demo">Демо-режим: брони сохраняются только в этом браузере. <a href="admin.html">Админка →</a> (пароль: demo)</div>';
   cfg = await call("GET", "/config");
   $("#title").innerHTML = esc(cfg.name).replace(/^(.*?)(\s+)(\S+)$/, "$1$2<em>$3</em>");
-  $("#sub").innerHTML = ["Футбольные поля · Алматы", cfg.phone ? `<a href="tel:${esc(cfg.phone.replace(/[^\d+]/g, ""))}">${esc(cfg.phone)}</a>` : ""].filter(Boolean).join(" · ");
+  $("#sub").textContent = "Футбольные поля · Алматы";
   document.title = cfg.name + " — бронирование";
   const mine = loadLocal("current");
   date = cfg.today;
@@ -132,18 +132,15 @@ function arenaThumb(l) {
   let inner = "";
   if (shared) {
     const n = fs.filter((f) => f.kind === "volleyball").length || 3;
-    inner = `<rect x="6" y="6" width="52" height="24" rx="2" fill="#b9834f"/>` +
-      Array.from({ length: n - 1 }, (_, i) => `<line x1="${6 + (52 / n) * (i + 1)}" y1="6" x2="${6 + (52 / n) * (i + 1)}" y2="30" stroke="#fff" stroke-width="1" stroke-dasharray="2 2"/>`).join("") +
-      `<circle cx="32" cy="18" r="4" fill="none" stroke="#fff" stroke-width=".8" opacity=".8"/>`;
+    inner = `<rect x="6" y="6" width="52" height="32" rx="2" fill="#b9834f"/>` +
+      Array.from({ length: n - 1 }, (_, i) => `<line x1="${6 + (52 / n) * (i + 1)}" y1="6" x2="${6 + (52 / n) * (i + 1)}" y2="38" stroke="#fff" stroke-width="1" stroke-dasharray="2 2"/>`).join("") +
+      `<circle cx="32" cy="22" r="4" fill="none" stroke="#fff" stroke-width=".8" opacity=".8"/>`;
   } else {
     const n = Math.max(fs.length, 1), w = (52 - (n - 1) * 3) / n;
     inner = Array.from({ length: n }, (_, i) => { const x = 6 + i * (w + 3);
-      return `<rect x="${x}" y="6" width="${w}" height="24" rx="2" fill="#23983f"/><line x1="${x + w / 2}" y1="6" x2="${x + w / 2}" y2="30" stroke="#fff" stroke-width=".8" opacity=".85"/><circle cx="${x + w / 2}" cy="18" r="3" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/>`; }).join("");
+      return `<rect x="${x}" y="6" width="${w}" height="32" rx="2" fill="#23983f"/><line x1="${x + w / 2}" y1="6" x2="${x + w / 2}" y2="38" stroke="#fff" stroke-width=".8" opacity=".85"/><circle cx="${x + w / 2}" cy="22" r="3" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/>`; }).join("");
   }
-  const rooms = ["locker", "shower"].filter((k) => feats.includes(k));
-  const rw = rooms.length ? (52 - (rooms.length - 1) * 3) / rooms.length : 0;
-  const roomSvg = rooms.map((k, i) => `<rect x="${6 + i * (rw + 3)}" y="33" width="${rw}" height="5" rx="1.2" fill="rgba(255,255,255,.18)"/>`).join("");
-  return `<svg class="thumb" viewBox="0 0 64 44" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="41" rx="6" fill="#161b19" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>${inner}${roomSvg}</svg>`;
+  return `<svg class="thumb" viewBox="0 0 64 44" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="41" rx="6" fill="#161b19" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>${inner}</svg>`;
 }
 const locFields = () => day.fields.filter((f) => f.locationId === loc);
 const mapLink = (l) => l?.map ? `<a class="map" href="${esc(l.map)}" target="_blank" rel="noopener">📍 2ГИС</a>` : "";
@@ -165,7 +162,7 @@ function render() {
   }
   const f = locFields().find((x) => x.id === fieldId);
   const locCard = (l) => `<div class="loc ${l.id === loc ? "on" : ""}" data-l="${l.id}">
-      <div class="loc-top">${arenaThumb(l)}<div class="grow"><b>${esc(l.name)}</b><span>${esc(l.address)}${fromPrice(l) ? ` · <em>${fromPrice(l)}</em>` : ""}</span></div>${mapLink(l)}</div>
+      <div class="loc-top">${arenaThumb(l)}<div class="grow"><b>${esc(l.name)}</b><span>${esc(l.address)}</span></div>${mapLink(l)}</div>
       ${l.features?.length ? `<div class="feats">${featHtml(l)}</div>` : ""}</div>`;
   const locs = `<div class="locs">${cfg.locations.map(locCard).join("")}</div>`;
   const lf = locFields();
@@ -186,7 +183,6 @@ function render() {
           ${sharedF.length && restF.length ? `<div class="or">или одна площадка</div>` : ""}
           ${restF.map(pitchBtn).join("")}
         </div>
-        ${rooms.length ? `<div class="rooms">${rooms.map((k) => `<div class="room">${icon(k)}${esc(FEATURES[k])}</div>`).join("")}</div>` : ""}
       </div>`
     : '<p class="empty">Нет доступных полей</p>';
   const sharedNote = lf.some((x) => x.shared)

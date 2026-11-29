@@ -340,3 +340,7 @@ h2:has(.step)::before { display: none; }
 }
 .room svg { color: var(--accent); }
 .loc span em { white-space: nowrap; }
+
+/* iPhone: не прятать шапку под вырезом и строкой состояния */
+.top { padding-top: env(safe-area-inset-top, 0px); }
+.top .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }

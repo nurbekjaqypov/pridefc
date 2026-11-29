@@ -6,12 +6,14 @@ export const DEFAULT_CONFIG = {
   name: "PRIDE FC",
   address: "Алматы",
   locations: [
-    { id: "zh", name: "Жарокова", address: "ул. Жарокова, Алматы", map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061219138?m=76.898251%2C43.243251%2F16.21" },
-    { id: "mm", name: "Мамыр-1", address: "мкр. Мамыр-1, Алматы", map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061337855/76.845982%2C43.212012?m=76.845982%2C43.212012%2F16.21" },
+    { id: "zh", name: "Жарокова 18б", address: "ул. Жарокова, 18б", map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061219138?m=76.898251%2C43.243251%2F16.21" },
+    { id: "mm", name: "Мамыр-1, 21б", address: "мкр. Мамыр-1, 21б", map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061337855/76.845982%2C43.212012?m=76.845982%2C43.212012%2F16.21" },
+    { id: "ut", name: "Утемисова 2/6", address: "ул. Утемисова, 2/6", map: "" },
+    { id: "za", name: "Жарокова 18а", address: "ул. Жарокова, 18а · крытая арена, паркет", map: "" },
   ],
   phone: "+7 700 000 00 00",
-  open: 8,            // первый час работы
-  close: 24,          // час закрытия (можно до 26 = 02:00 ночи)
+  open: 0,            // первый час работы (0 = круглосуточно с полуночи)
+  close: 24,          // час закрытия (24 = полночь)
   daysAhead: 14,      // на сколько дней вперёд можно бронировать
   prepayPercent: 50,  // предоплата, % от суммы (0 = без предоплаты)
   holdMinutes: 15,    // сколько минут держим слот, пока клиент оплачивает
@@ -19,13 +21,30 @@ export const DEFAULT_CONFIG = {
   kaspiPhone: "+7 700 000 00 00",
   kaspiName: "",       // получатель как в чеке Kaspi, напр. «Нурбек Ж.» — сверяется с чеком
   discounts: [],      // скидки: {id,title,percent,dateFrom,dateTo,days[],from,to,fields[],active}
+  // priceDay — цена ДО часа eveningFrom, priceEvening — С этого часа.
+  // units — какие части арены занимает поле: у футзала все три волейбольные площадки,
+  // поэтому бронь футзала закрывает волейбол на это время, и наоборот.
   fields: [
-    { id: "f1", locationId: "zh", name: "Поле 1", note: "", priceDay: 15000, priceEvening: 20000, eveningFrom: 18, priceWeekend: 22000, active: true },
-    { id: "f2", locationId: "mm", name: "Поле 1", note: "", priceDay: 15000, priceEvening: 20000, eveningFrom: 18, priceWeekend: 22000, active: true },
+    { id: "zbf", locationId: "zh", kind: "football", name: "Футбольное поле", note: "", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "mmf", locationId: "mm", kind: "football", name: "Футбольное поле", note: "", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "utf", locationId: "ut", kind: "football", name: "Футбольное поле", note: "", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "zafs", locationId: "za", kind: "futsal", name: "Футзал", note: "Вся арена, паркет", priceDay: 30000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true, units: ["zav1", "zav2", "zav3"] },
+    { id: "zav1", locationId: "za", kind: "volleyball", name: "Волейбол 1", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "zav2", locationId: "za", kind: "volleyball", name: "Волейбол 2", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "zav3", locationId: "za", kind: "volleyball", name: "Волейбол 3", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
   ],
+  v: 2,
 };
 
 const TZ = 5 * 3600e3; // Алматы, UTC+5
+
+export const CONFIG_V = 2;
+// Какие «части» площадки занимает поле. Пересекаются — значит, нельзя бронировать одновременно.
+export const unitsOf = (cfg, fieldId) => {
+  const f = cfg.fields.find((x) => x.id === fieldId);
+  return f?.units?.length ? f.units : [fieldId];
+};
+export const clash = (a, b) => a.some((u) => b.includes(u));
 
 export const dayKey = (ms) => new Date(ms + TZ).toISOString().slice(0, 10);
 export function addDays(date, n) {
@@ -105,7 +124,13 @@ const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
 // store: { get(k), getE(k) -> {data, etag}, set(k, v, {onlyIfNew|onlyIfMatch}) -> {modified}, del(k), list(prefix) -> keys }
 export function createApi(store, { adminPassword, now = () => Date.now() } = {}) {
   const getConfig = async () => {
-    const saved = (await store.get("config")) || {};
+    let saved = (await store.get("config")) || {};
+    // Разовое обновление: реальные адреса, поля и цены PRIDE FC. Kaspi, предоплата, скидки и т.п. сохраняются.
+    if (saved.fields && (saved.v || 1) < CONFIG_V) {
+      const { locations, fields, open, close, v } = DEFAULT_CONFIG;
+      saved = { ...saved, locations, fields, open, close, v };
+      await store.set("config", saved);
+    }
     const c = { ...DEFAULT_CONFIG, ...saved, fields: saved.fields || DEFAULT_CONFIG.fields, locations: saved.locations?.length ? saved.locations : DEFAULT_CONFIG.locations };
     const first = c.locations[0].id;
     c.fields = c.fields.map((f) => (c.locations.some((l) => l.id === f.locationId) ? f : { ...f, locationId: first }));
@@ -143,22 +168,27 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
     return false;
   }
 
+  // Замок ставится на каждую «часть» площадки, которую занимает поле (у футзала — на три волейбольные).
+  const unitsB = (b) => (b.units?.length ? b.units : [b.fieldId]);
   async function lockSlots(b) {
     const got = [];
     for (const h of b.hours) {
-      if (await lockOne(b.date, b.fieldId, h, b.id, b.exp || null)) got.push(h);
-      else { await releaseSlots({ ...b, hours: got }); return h; }
+      for (const u of unitsB(b)) {
+        if (await lockOne(b.date, u, h, b.id, b.exp || null)) got.push([u, h]);
+        else { await releasePairs(b, got); return h; }
+      }
     }
     return null;
   }
 
-  async function releaseSlots(b) {
-    for (const h of b.hours) {
-      const key = slotKey(b.date, b.fieldId, h);
+  async function releasePairs(b, pairs) {
+    for (const [u, h] of pairs) {
+      const key = slotKey(b.date, u, h);
       const cur = await store.get(key);
       if (cur && cur.id === b.id) await store.del(key);
     }
   }
+  const releaseSlots = (b) => releasePairs(b, b.hours.flatMap((h) => unitsB(b).map((u) => [u, h])));
 
   async function touchClient(phone, name, patch = {}) {
     const key = `client/${phone}`;
@@ -210,12 +240,13 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
       const cfg = await getConfig();
       const bks = (await dayBookings(q.date)).filter((b) => b.live);
       const fields = cfg.fields.filter((f) => f.active !== false).map((f) => {
-        const busy = new Set(bks.filter((b) => b.fieldId === f.id).flatMap((b) => b.hours));
+        const mine = unitsOf(cfg, f.id);
+        const busy = new Set(bks.filter((b) => clash(b.units?.length ? b.units : unitsOf(cfg, b.fieldId), mine)).flatMap((b) => b.hours));
         const slots = [];
         for (let h = cfg.open; h < cfg.close; h++) {
           slots.push({ h, ...priceInfo(cfg, f, q.date, h), state: slotStart(q.date, h) <= now() ? "past" : busy.has(h) ? "busy" : "free" });
         }
-        return { id: f.id, locationId: f.locationId, name: f.name, note: f.note, slots };
+        return { id: f.id, locationId: f.locationId, kind: f.kind || "football", shared: !!f.units?.length, name: f.name, note: f.note, slots };
       });
       const promos = promosForDay(cfg, q.date).map(({ title, percent, from, to, fields }) => ({ title, percent, from, to, fields }));
       return ok({ date: q.date, fields, promos });
@@ -238,7 +269,7 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
       const client = await store.get(`client/${phone}`);
       const loc = cfg.locations.find((l) => l.id === field.locationId);
       const b = {
-        id: rid(), date: body.date, fieldId: field.id, fieldName: field.name, locationId: loc?.id, locationName: loc?.name || "", hours, name, phone,
+        id: rid(), date: body.date, fieldId: field.id, fieldName: field.name, units: unitsOf(cfg, field.id), locationId: loc?.id, locationName: loc?.name || "", hours, name, phone,
         total, fullTotal, prepay, status: pct > 0 ? "hold" : "unpaid", exp: pct > 0 ? now() + cfg.holdMinutes * 60e3 : null,
         source: "site", regular: !!client?.regular, note: "", createdAt: now(),
       };
@@ -360,7 +391,7 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
         const fullTotal = hours.reduce((sm, h) => sm + priceFor(field, date, h), 0);
         const loc = cfg.locations.find((l) => l.id === field.locationId);
         const b = {
-          id: rid(), date, fieldId: field.id, fieldName: field.name, locationId: loc?.id, locationName: loc?.name || "", hours, name, phone,
+          id: rid(), date, fieldId: field.id, fieldName: field.name, units: unitsOf(cfg, field.id), locationId: loc?.id, locationName: loc?.name || "", hours, name, phone,
           total, fullTotal: Math.max(total, fullTotal), prepay: body.status === "paid" ? Math.round((total * (+cfg.prepayPercent || 0)) / 100) : 0,
           status: body.status === "paid" ? "paid" : "unpaid", exp: null, source: "admin",
           regular: !!body.regular || weeks > 1, series, note: String(body.note || "").slice(0, 300), createdAt: now(),
@@ -440,13 +471,16 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
           locationId: String(f.locationId || ""),
           name: String(f.name || "Поле").slice(0, 40), note: String(f.note || "").slice(0, 80),
           priceDay: Math.max(0, +f.priceDay || 0), priceEvening: Math.max(0, +f.priceEvening || 0),
-          eveningFrom: Math.min(Math.max(parseInt(f.eveningFrom) || 18, 0), 28), priceWeekend: Math.max(0, +f.priceWeekend || 0),
+          eveningFrom: Math.min(Math.max(Number.isFinite(parseInt(f.eveningFrom)) ? parseInt(f.eveningFrom) : 18, 0), 28), priceWeekend: Math.max(0, +f.priceWeekend || 0),
           active: f.active !== false,
+          kind: ["football", "futsal", "volleyball"].includes(f.kind) ? f.kind : "football",
+          ...(Array.isArray(f.units) && f.units.length ? { units: f.units.filter((u) => /^[a-z0-9]{2,12}$/.test(u)).slice(0, 6) } : {}),
         })),
       };
       if (clean.close <= clean.open) return err(400, "Время закрытия должно быть позже открытия");
       if (!clean.fields.length) return err(400, "Добавьте хотя бы одно поле");
       if (!clean.locations.length) return err(400, "Добавьте хотя бы один адрес");
+      clean.v = CONFIG_V;
       clean.fields = clean.fields.map((f) => (clean.locations.some((l) => l.id === f.locationId) ? f : { ...f, locationId: clean.locations[0].id }));
       clean.discounts = (await getConfig()).discounts || [];
       await store.set("config", clean);

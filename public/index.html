@@ -63,10 +63,29 @@ async function init() {
   if (mine) return showBooking(mine.date, mine.id);
   await loadDay();
 }
-function pitchSVG() {
-  let st = "";
-  for (let i = 0; i < 10; i++) st += `<rect x="${i * 16}" y="0" width="16" height="104" fill="${i % 2 ? "#23983f" : "#1d8a37"}"/>`;
+function pitchSVG(kind = "football") {
   const L = 'fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.3"';
+  let st = "";
+  if (kind === "futsal") {
+    // паркет
+    for (let i = 0; i < 20; i++) st += `<rect x="${i * 8}" y="0" width="8" height="104" fill="${["#b9834f", "#c28c57", "#ad7745"][i % 3]}"/>`;
+    return `<svg viewBox="0 0 160 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${st}
+      <rect x="7" y="7" width="146" height="90" ${L}/><line x1="80" y1="7" x2="80" y2="97" ${L}/>
+      <circle cx="80" cy="52" r="12" ${L}/><circle cx="80" cy="52" r="1.6" fill="#fff"/>
+      <path d="M7 30 a24 22 0 0 1 0 44 M153 30 a24 22 0 0 0 0 44" ${L}/>
+      <rect x="3" y="45" width="4" height="14" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="1"/>
+      <rect x="153" y="45" width="4" height="14" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="1"/></svg>`;
+  }
+  if (kind === "volleyball") {
+    for (let i = 0; i < 20; i++) st += `<rect x="${i * 8}" y="0" width="8" height="104" fill="${["#b9834f", "#c28c57", "#ad7745"][i % 3]}"/>`;
+    return `<svg viewBox="0 0 160 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${st}
+      <rect x="22" y="14" width="116" height="76" fill="#d9773a"/>
+      <rect x="22" y="14" width="116" height="76" ${L}/>
+      <line x1="60" y1="14" x2="60" y2="90" ${L}/><line x1="100" y1="14" x2="100" y2="90" ${L}/>
+      <line x1="80" y1="8" x2="80" y2="96" stroke="#fff" stroke-width="3"/>
+      <circle cx="80" cy="8" r="2.2" fill="#fff"/><circle cx="80" cy="96" r="2.2" fill="#fff"/></svg>`;
+  }
+  for (let i = 0; i < 10; i++) st += `<rect x="${i * 16}" y="0" width="16" height="104" fill="${i % 2 ? "#23983f" : "#1d8a37"}"/>`;
   return `<svg viewBox="0 0 160 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${st}
     <rect x="7" y="7" width="146" height="90" ${L}/><line x1="80" y1="7" x2="80" y2="97" ${L}/>
     <circle cx="80" cy="52" r="13" ${L}/><circle cx="80" cy="52" r="1.6" fill="#fff"/>
@@ -101,17 +120,19 @@ function render() {
     : `<div class="loc on"><div class="grow"><b>${esc(cfg.locations[0]?.name || "")}</b><span>${esc(cfg.locations[0]?.address || "")}</span></div>${mapLink(cfg.locations[0])}</div>`;
   const lf = locFields();
   const pitches = lf.length
-    ? `<div class="pitches" style="--n:${Math.min(lf.length, 3)}">${lf.map((x) => {
+    ? `<div class="pitches" style="--n:${Math.min(lf.filter((x) => !x.shared).length || 1, 3)}">${lf.map((x) => {
         const fr = x.slots.filter((s) => s.state === "free").length;
-        return `<button class="pitch ${x.id === fieldId ? "on" : ""}" data-f="${x.id}" aria-label="${esc(x.name)}">${pitchSVG()}
+        return `<button class="pitch ${x.shared ? "wide" : ""} ${x.id === fieldId ? "on" : ""}" data-f="${x.id}" aria-label="${esc(x.name)}">${pitchSVG(x.kind)}
           <div class="pl"><b>${esc(x.name)}</b><span>${x.note ? esc(x.note) + " · " : ""}${fr ? `свободно ${fr} ч` : "мест нет"}</span></div></button>`;
       }).join("")}</div>`
     : '<p class="empty">Нет доступных полей</p>';
+  const sharedNote = lf.some((x) => x.shared)
+    ? `<p class="muted" style="font-size:12px;margin:10px 2px 0">Футзал — это вся арена. Когда идёт футзал, волейбольные площадки заняты, и наоборот.</p>` : "";
   const free = f ? f.slots.filter((s) => s.state === "free").length : 0;
   const promos = (day.promos || []).filter((p) => !p.fields?.length || p.fields.includes(fieldId));
   $("#app").innerHTML = `<div class="dash">
     <section class="panel a-loc"><h2>Адрес</h2>${locs}</section>
-    <section class="panel a-pitch"><h2>Поле</h2>${pitches}</section>
+    <section class="panel a-pitch"><h2>Поле</h2>${pitches}${sharedNote}</section>
     <section class="panel a-time">
       <h2>Дата</h2><div class="days">${days.join("")}</div>
       ${promos.length ? `<div class="promo">🔥 ${promos.map((p) => `<span><b>−${p.percent}%</b> ${esc(p.title)} · ${hourLabel(p.from)}–${hourLabel(p.to)}</span>`).join("")}</div>` : ""}

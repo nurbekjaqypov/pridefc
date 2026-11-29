@@ -39,7 +39,7 @@ function localAdapter() {
 }
 
 async function seedDemo(api, store) {
-  if (await store.get("demo-seeded5")) return;
+  if (await store.get("demo-seeded6")) return;
   for (const k of await store.list("")) await store.del(k);
   await api.handle("POST", "/admin/discounts", {}, { discounts: [
     { title: "Утро будни", percent: 20, days: [1, 2, 3, 4, 5], from: 8, to: 12 },
@@ -49,12 +49,12 @@ async function seedDemo(api, store) {
   const A = { admin: "demo" };
   const mk = (date, fieldId, hours, name, phone, status, weeks = 1) =>
     api.handle("POST", "/admin/book", {}, { date, fieldId, hours, name, phone, status, weeks }, A);
-  await mk(t, "f1", [20, 21], "Ерлан", "+77011234567", "paid", 6);
-  await mk(t, "f2", [19], "Айдос", "+77059876543", "unpaid");
-  await mk(t, "f2", [22], "Команда «Барыс»", "+77770001122", "paid");
-  await mk(addDays(t, 1), "f1", [19, 20], "Нурлан", "+77012223344", "paid");
-  await mk(addDays(t, 1), "f2", [21], "Тимур", "+77473334455", "unpaid");
-  await mk(addDays(t, 2), "f1", [18, 19], "Самат", "+77085556677", "paid", 4);
+  await mk(t, "zbf", [20, 21], "Ерлан", "+77011234567", "paid", 6);
+  await mk(t, "mmf", [19], "Айдос", "+77059876543", "unpaid");
+  await mk(t, "zafs", [21], "Команда «Барыс»", "+77770001122", "paid");
+  await mk(addDays(t, 1), "zav1", [19, 20], "Нурлан", "+77012223344", "paid");
+  await mk(addDays(t, 1), "utf", [21], "Тимур", "+77473334455", "unpaid");
+  await mk(addDays(t, 2), "zbf", [18, 19], "Самат", "+77085556677", "paid", 4);
   // история за 45 дней — чтобы в «Финансах» было что показать
   const names = [["Ерлан", "+77011234567"], ["Айдос", "+77059876543"], ["Нурлан", "+77012223344"], ["Тимур", "+77473334455"], ["Самат", "+77085556677"], ["Данияр", "+77071112233"], ["Арман", "+77024445566"], ["Команда «Барыс»", "+77770001122"], ["Бекзат", "+77756667788"], ["Ильяс", "+77013339900"]];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -79,7 +79,7 @@ async function seedDemo(api, store) {
       }
     }
   }
-  await store.set("demo-seeded5", true);
+  await store.set("demo-seeded6", true);
 }
 
 async function detect() {

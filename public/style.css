@@ -289,3 +289,16 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .chart .c { min-width: 0; }
 @media (max-width: 560px) { .chart { gap: 2px; } .chart .c span { font-size: 8px; } }
 .pitch.wide { grid-column: 1 / -1; aspect-ratio: 16 / 7; }
+
+/* карточка адреса с особенностями */
+.loc { display: block; }
+.loc-top { display: flex; align-items: center; gap: 10px; }
+.loc span em { font-style: normal; color: var(--text); font-weight: 600; }
+.feats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.feat {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 7px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; color: #dfe5e2; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line);
+}
+.feat svg { color: var(--accent); flex: 0 0 auto; }
+.loc .feat { font-size: 12px; }
+@media (min-width: 920px) { .dash { grid-template-columns: 420px 1fr; } }

@@ -534,6 +534,7 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
           name: String(l.name || "Адрес").slice(0, 40), address: String(l.address || "").slice(0, 120),
           map: /^https:\/\//.test(l.map || "") ? String(l.map).slice(0, 400) : "",
           features: (Array.isArray(l.features) ? l.features : []).filter((k) => FEATURES[k]),
+          kaspiLink: /^https:\/\//.test(l.kaspiLink || "") ? String(l.kaspiLink).trim().slice(0, 300) : "", // своя касса Kaspi Pay у адреса
         })),
         fields: (c.fields || []).slice(0, 24).map((f) => ({
           id: /^[a-z0-9]{2,12}$/.test(f.id || "") ? f.id : "f" + rid(5),

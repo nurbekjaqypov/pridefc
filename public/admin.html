@@ -679,8 +679,9 @@ function settingsView() {
   const lRow = (l, i) => `<tr data-li="${i}">
     <td><input data-k="name" value="${esc(l.name)}"></td>
     <td><input data-k="address" value="${esc(l.address)}"></td>
-    <td><input data-k="map" value="${esc(l.map)}" placeholder="https://2gis.kz/…"></td></tr>
-    <tr data-lf="${i}"><td colspan="3" style="padding-bottom:12px"><div class="hrs" style="margin-top:0">${Object.entries(FEATURES).map(([k, n]) => `<button type="button" data-feat="${k}" class="${(l.features || []).includes(k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div></td></tr>`;
+    <td><input data-k="map" value="${esc(l.map)}" placeholder="https://2gis.kz/…"></td>
+    <td><input data-k="kaspiLink" value="${esc(l.kaspiLink || "")}" placeholder="https://pay.kaspi.kz/pay/…"></td></tr>
+    <tr data-lf="${i}"><td colspan="4" style="padding-bottom:12px"><div class="hrs" style="margin-top:0">${Object.entries(FEATURES).map(([k, n]) => `<button type="button" data-feat="${k}" class="${(l.features || []).includes(k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div></td></tr>`;
   const fRow = (f, i) => `<tr data-i="${i}">
     <td><select data-k="locationId" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${c.locations.map((l) => `<option value="${l.id}" ${l.id === f.locationId ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></td>
     <td><select data-k="kind" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${[["football", "Футбол"], ["futsal", "Футзал"], ["volleyball", "Волейбол"]].map(([k, n]) => `<option value="${k}" ${k === (f.kind || "football") ? "selected" : ""}>${n}</option>`).join("")}</select></td>
@@ -700,9 +701,9 @@ function settingsView() {
       <label class="f">Бронирование открыто на, дней вперёд<input name="daysAhead" type="number" min="1" max="90" value="${c.daysAhead}"></label>
     </div>
     <h2>Адреса</h2><div class="card" style="overflow-x:auto">
-      <table class="fields"><thead><tr><th>Название</th><th>Адрес</th><th>Ссылка 2ГИС</th></tr></thead>
+      <table class="fields"><thead><tr><th>Название</th><th>Адрес</th><th>Ссылка 2ГИС</th><th>Касса Kaspi Pay (ссылка)</th></tr></thead>
       <tbody id="lb">${c.locations.map(lRow).join("")}</tbody></table>
-      <p class="muted" style="font-size:12px;margin-bottom:0">Под каждым адресом отметьте особенности — клиент увидит их иконками в карточке адреса. Новый адрес добавьте здесь и сохраните — потом его можно выбрать у поля.</p>
+      <p class="muted" style="font-size:12px;margin-bottom:0">У каждого адреса укажите ссылку своей кассы Kaspi Pay — предоплата за поле уйдёт в кассу этого адреса. Под каждым адресом отметьте особенности — клиент увидит их иконками в карточке адреса. Новый адрес добавьте здесь и сохраните — потом его можно выбрать у поля.</p>
       <button type="button" class="btn small" id="addl" style="margin-top:10px">+ Добавить адрес</button>
     </div>
     <h2>Поля и цены за час, ₸</h2><div class="card" style="overflow-x:auto">
@@ -714,7 +715,7 @@ function settingsView() {
     <h2>Предоплата</h2><div class="card">
       <div class="two"><label class="f">Предоплата, % (0 — бронь без предоплаты)<input name="prepayPercent" type="number" min="0" max="100" value="${c.prepayPercent}"></label>
       <label class="f">Сколько минут держать слот на оплату<input name="holdMinutes" type="number" min="5" max="120" value="${c.holdMinutes}"></label></div>
-      <label class="f">Ссылка Kaspi Pay / Kaspi QR (кнопка «Оплатить в Kaspi»)<input name="kaspiLink" value="${esc(c.kaspiLink)}" placeholder="https://pay.kaspi.kz/pay/…"></label>
+      <label class="f">Общая ссылка Kaspi Pay — если у адреса не указана своя касса<input name="kaspiLink" value="${esc(c.kaspiLink)}" placeholder="https://pay.kaspi.kz/pay/…"></label>
       <div class="two"><label class="f">Номер для перевода<input name="kaspiPhone" value="${esc(c.kaspiPhone)}"></label>
       <label class="f">Получатель (видит клиент при оплате)<input name="kaspiName" value="${esc(c.kaspiName)}"></label></div>
     </div>

@@ -315,15 +315,17 @@ async function showBooking(d, id, b) {
   const uploader = `<label class="btn main block upl" id="upl">📎 ${b.receipt ? "Прикрепить другой чек" : "Прикрепить чек"}<input type="file" id="file" accept="application/pdf,image/*" hidden></label>
       <p class="muted" style="font-size:12px;margin:8px 0 0">В Kaspi откройте перевод → «Поделиться» → PDF. Или прикрепите скриншот чека.</p>`;
   if (b.status === "hold" && !b.expired) {
-    const kaspi = cfg.kaspiLink
-      ? `<a class="btn block" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="${esc(cfg.kaspiLink)}" target="_blank" rel="noopener">Оплатить в Kaspi</a>`
+    // у каждого адреса своя касса Kaspi Pay; если её нет — общая ссылка
+    const payLink = bl?.kaspiLink || cfg.kaspiLink;
+    const kaspi = payLink
+      ? `<a class="btn block" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="${esc(payLink)}" target="_blank" rel="noopener">Оплатить в Kaspi</a>`
       : "";
     body = `<div class="card" style="margin-top:12px">
       <div class="muted" style="font-size:13px">К оплате сейчас</div>
       <div class="big">${money(b.prepay)}</div>
       <div class="muted" style="font-size:13px">Время держим за вами ещё <b id="left" style="color:var(--warn)"></b></div>
       <ol class="steps">
-        <li>Переведите предоплату через Kaspi${cfg.kaspiPhone ? ` на номер <b class="copy" data-copy="${esc(cfg.kaspiPhone)}">${esc(cfg.kaspiPhone)}</b>` : ""}${cfg.kaspiName ? ` (${esc(cfg.kaspiName)})` : ""}.${kaspi}</li>
+        <li>${payLink ? `Оплатите предоплату по кнопке Kaspi${cfg.kaspiName ? ` (${esc(cfg.kaspiName)})` : ""}.` : `Переведите предоплату через Kaspi${cfg.kaspiPhone ? ` на номер <b class="copy" data-copy="${esc(cfg.kaspiPhone)}">${esc(cfg.kaspiPhone)}</b>` : ""}${cfg.kaspiName ? ` (${esc(cfg.kaspiName)})` : ""}.`}${kaspi}</li>
         <li>Прикрепите чек — бронь подтвердится сразу.</li>
       </ol>
       ${checksHtml}${uploader}

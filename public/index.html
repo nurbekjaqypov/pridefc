@@ -115,7 +115,7 @@ const featHtml = (l) => {
   const foot = fs.filter((f) => (f.kind || "football") === "football").length;
   const feats = (l.features || []).filter((k) => FEATURES[k]);
   let key = "";
-  if (foot > 1) key = `<span class="feat key">${icon("s77")}${foot} ${plural(foot, "поле", "поля", "полей")}${feats.includes("s77") ? " 7×7" : ""} на выбор</span>`;
+  if (foot > 1) key = `<span class="feat key">${icon("s77")}${foot} ${plural(foot, "поле", "поля", "полей")}${feats.includes("s77") ? " 6×6" : ""} на выбор</span>`;
   else if (fs.some((f) => f.units?.length)) key = `<span class="feat key">${icon("futsal")}Футзал или ${fs.filter((f) => f.kind === "volleyball").length}× волейбол</span>`;
   const rest = feats.filter((k) => !(key && (k === "s77" || k === "futsal" || k === "volley")));
   return key + rest.map((k) => `<span class="feat">${icon(k)}${esc(FEATURES[k])}</span>`).join("");

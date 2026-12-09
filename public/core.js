@@ -6,10 +6,10 @@ export const DEFAULT_CONFIG = {
   name: "PRIDE FC",
   address: "Алматы",
   locations: [
-    { id: "zh", name: "Жарокова 18б", address: "ул. Жарокова, 18б", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061219138?m=76.898251%2C43.243251%2F16.21" },
-    { id: "mm", name: "Мамыр-1, 21б", address: "мкр. Мамыр-1, 21б", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061337855/76.845982%2C43.212012?m=76.845982%2C43.212012%2F16.21" },
+    { id: "zh", name: "Жарокова 18б", address: "ул. Жарокова, 18б", kaspiLink: "https://pay.kaspi.kz/pay/myid5iv0", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061219138?m=76.898251%2C43.243251%2F16.21" },
+    { id: "mm", name: "Мамыр-1, 21б", address: "мкр. Мамыр-1, 21б", kaspiLink: "https://pay.kaspi.kz/pay/uezigz5s", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://2gis.kz/almaty/search/pride%20fc/firm/70000001061337855/76.845982%2C43.212012?m=76.845982%2C43.212012%2F16.21" },
     { id: "ut", name: "Утемисова 2/6", address: "ул. Утемисова, 2/6", features: ["s77", "indoor", "heat", "shower", "locker"], map: "https://go.2gis.com/EnEQT" },
-    { id: "za", name: "Жарокова 18а", address: "ул. Жарокова, 18а", features: ["indoor", "parquet", "futsal", "volley", "shower", "locker"], map: "https://go.2gis.com/dCg7N" },
+    { id: "za", name: "Жарокова 18а", address: "ул. Жарокова, 18а", kaspiLink: "https://pay.kaspi.kz/pay/myid5iv0", features: ["indoor", "parquet", "futsal", "volley", "shower", "locker"], map: "https://go.2gis.com/dCg7N" },
   ],
   phone: "+7 700 000 00 00",
   open: 0,            // первый час работы (0 = круглосуточно с полуночи)
@@ -25,27 +25,27 @@ export const DEFAULT_CONFIG = {
   // units — какие части арены занимает поле: у футзала все три волейбольные площадки,
   // поэтому бронь футзала закрывает волейбол на это время, и наоборот.
   fields: [
-    { id: "zbf", locationId: "zh", kind: "football", name: "Поле 1", note: "7×7", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "zbf2", locationId: "zh", kind: "football", name: "Поле 2", note: "7×7", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "mmf", locationId: "mm", kind: "football", name: "Поле 1", note: "7×7", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "mmf2", locationId: "mm", kind: "football", name: "Поле 2", note: "7×7", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "utf", locationId: "ut", kind: "football", name: "Поле 1", note: "7×7", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "utf2", locationId: "ut", kind: "football", name: "Поле 2", note: "7×7", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "zbf", locationId: "zh", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "zbf2", locationId: "zh", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "mmf", locationId: "mm", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "mmf2", locationId: "mm", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "utf", locationId: "ut", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "utf2", locationId: "ut", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zafs", locationId: "za", kind: "futsal", name: "Футзал", note: "Вся арена, паркет", priceDay: 30000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true, units: ["zav1", "zav2", "zav3"] },
     { id: "zav1", locationId: "za", kind: "volleyball", name: "Волейбол 1", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav2", locationId: "za", kind: "volleyball", name: "Волейбол 2", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav3", locationId: "za", kind: "volleyball", name: "Волейбол 3", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
   ],
-  v: 5,
+  v: 6,
 };
 
 const TZ = 5 * 3600e3; // Алматы, UTC+5
 
-export const CONFIG_V = 5;
+export const CONFIG_V = 6;
 
 // Особенности площадок — показываются клиенту иконками в карточке адреса.
 export const FEATURES = {
-  s77: "Футбол 7×7",
+  s77: "Футбол 6×6",
   indoor: "Крытое",
   heat: "Отопление",
   shower: "Душ",
@@ -175,6 +175,16 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
     if (saved.fields && saved.v === 4) {
       // v5: убрать все скидки (новые можно завести во вкладке «Скидки»)
       saved = { ...saved, discounts: [], v: 5 };
+      await store.set("config", saved);
+    }
+    if (saved.fields && saved.v === 5) {
+      // v6: поля 6×6 (не 7×7); кассы Kaspi Pay: Мамыр-1 — своя, Жарокова 18б и 18а — общая касса
+      const links = { mm: "https://pay.kaspi.kz/pay/uezigz5s", zh: "https://pay.kaspi.kz/pay/myid5iv0", za: "https://pay.kaspi.kz/pay/myid5iv0" };
+      saved = {
+        ...saved, v: 6,
+        locations: saved.locations.map((l) => (links[l.id] ? { ...l, kaspiLink: links[l.id] } : l)),
+        fields: saved.fields.map((f) => (f.note === "7×7" ? { ...f, note: "6×6" } : f)),
+      };
       await store.set("config", saved);
     }
     const c = { ...DEFAULT_CONFIG, ...saved, fields: saved.fields || DEFAULT_CONFIG.fields, locations: saved.locations?.length ? saved.locations : DEFAULT_CONFIG.locations };

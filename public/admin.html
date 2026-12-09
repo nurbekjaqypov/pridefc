@@ -686,7 +686,7 @@ function settingsView() {
     <td><select data-k="locationId" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${c.locations.map((l) => `<option value="${l.id}" ${l.id === f.locationId ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></td>
     <td><select data-k="kind" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${[["football", "Футбол"], ["futsal", "Футзал"], ["volleyball", "Волейбол"]].map(([k, n]) => `<option value="${k}" ${k === (f.kind || "football") ? "selected" : ""}>${n}</option>`).join("")}</select></td>
     <td><input data-k="name" value="${esc(f.name)}"></td>
-    <td><input data-k="note" value="${esc(f.note || "")}" placeholder="7×7, крытое…"></td>
+    <td><input data-k="note" value="${esc(f.note || "")}" placeholder="6×6, крытое…"></td>
     <td><input data-k="priceDay" type="number" step="500" value="${f.priceDay}"></td>
     <td><input data-k="eveningFrom" type="number" min="0" max="28" value="${f.eveningFrom}" style="width:64px"></td>
     <td><input data-k="priceEvening" type="number" step="500" value="${f.priceEvening}"></td>

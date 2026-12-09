@@ -124,7 +124,7 @@
 
 <script type="module">
 import { call, isDemo, saveLocal, loadLocal, dropLocal } from "./api.js";
-import { addDays, weekday, hourLabel, rangeLabel, money, priceInfo, dayKey, slotStart, normPhone, unitsOf, clash, FEATURES } from "./core.js";
+import { addDays, weekday, hourLabel, rangeLabel, money, priceInfo, dayKey, slotStart, normPhone, unitsOf, clash, FEATURES, SHEET_HEAD, toRow } from "./core.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -673,6 +673,116 @@ function discountsView() {
   }
 }
 
+// ---------- Google Таблица и резервная копия ----------
+const START = "2026-11-01"; // с какой даты выгружать историю
+async function allBookings(note) {
+  const t = dayKey(Date.now()), end = addDays(t, cfg.daysAhead + 1);
+  let from = START < addDays(t, -365) ? addDays(t, -365) : START;
+  const out = [];
+  while (from <= end) {
+    const to = addDays(from, 30) < end ? addDays(from, 30) : end;
+    note(`Собираю брони: ${from.slice(8)}.${from.slice(5, 7)} — ${to.slice(8)}.${to.slice(5, 7)}…`);
+    out.push(...(await api("GET", "/admin/range", { query: { from, to } })).bookings);
+    from = addDays(to, 1);
+  }
+  return out;
+}
+const csvCell = (v) => { const x = String(v ?? ""); return /[",\n;]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === "," || ch === ";" || ch === "\t") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => rej(new Error("Не удалось загрузить чтение Excel")); document.head.append(el); });
+}
+async function readTable(file) {
+  let grid;
+  if (/\.xlsx?$/i.test(file.name)) {
+    if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const sh = wb.Sheets[wb.SheetNames.find((n) => n === "Брони") || wb.SheetNames[0]];
+    grid = XLSX.utils.sheet_to_json(sh, { header: 1, raw: false, defval: "" });
+  } else grid = parseCSV(await file.text());
+  const head = (grid.shift() || []).map((h) => String(h).trim());
+  if (!head.includes("ID") || !head.includes("Код поля")) throw new Error("Это не таблица броней PRIDE FC: нет колонок «ID» и «Код поля»");
+  return grid.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
+
+async function backupView() {
+  const box = $("#backup");
+  if (!box) return;
+  let st = { configured: false, last: null };
+  try { st = await api("GET", "/admin/sheet"); } catch {}
+  const L = st.last;
+  const when = L ? new Date(L.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  box.innerHTML = `<h2>Google Таблица и резервная копия</h2><div class="card">
+    <p style="margin-top:0">${st.configured
+      ? `✅ Таблица подключена — после каждой брони, оплаты, отмены или правки строка брони обновляется автоматически.
+         ${L ? `<br><span class="muted" style="font-size:13px">Последняя отправка: ${when} — ${L.ok ? "успешно" : `<b style="color:var(--danger)">ошибка: ${esc(L.error || "")}</b>`}</span>` : ""}`
+      : `⚠️ Таблица ещё не подключена. Нужна переменная <b>SHEET_URL</b> в Netlify (адрес веб-приложения Apps Script из Google Таблицы).`}</p>
+    <div style="display:grid;gap:8px">
+      ${st.configured ? `<button class="btn block" id="bk-push">⬆️ Выгрузить все брони в таблицу</button>` : ""}
+      <button class="btn block" id="bk-csv">⬇️ Скачать копию всех броней (CSV)</button>
+      <label class="btn block" style="text-align:center">♻️ Восстановить из таблицы (CSV или Excel)<input type="file" id="bk-file" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
+    </div>
+    <p class="muted" id="bk-msg" style="font-size:13px;margin-bottom:0">Восстановление добавляет только недостающие брони — существующие не меняются, дубли не создаются. В Google Таблице: Файл → Скачать → CSV или Microsoft Excel.</p>
+  </div>`;
+  const msg = (t) => ($("#bk-msg").innerHTML = t);
+  const lock = (on) => box.querySelectorAll("button, input").forEach((x) => (x.disabled = on));
+  const push = $("#bk-push");
+  if (push) push.onclick = async () => {
+    lock(true);
+    try {
+      const all = await allBookings(msg);
+      for (let i = 0; i < all.length; i += 200) {
+        msg(`Отправляю в таблицу: ${Math.min(i + 200, all.length)} из ${all.length}…`);
+        await api("POST", "/admin/sheet-push", { body: { bookings: all.slice(i, i + 200) } });
+      }
+      toast(`В таблице все брони: ${all.length}`); backupView();
+    } catch (e) { toast(e.message, true); msg(esc(e.message)); lock(false); }
+  };
+  $("#bk-csv").onclick = async () => {
+    lock(true);
+    try {
+      const all = await allBookings(msg);
+      const csv = "\uFEFF" + [SHEET_HEAD, ...all.map(toRow)].map((r) => r.map(csvCell).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `pridefc-брони-${dayKey(Date.now())}.csv`;
+      document.body.append(a); a.click(); a.remove();
+      msg(`Скачано броней: ${all.length}`);
+    } catch (e) { toast(e.message, true); msg(esc(e.message)); }
+    lock(false);
+  };
+  $("#bk-file").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    lock(true);
+    try {
+      const rows = await readTable(f);
+      const tot = { restored: 0, skipped: 0, conflicts: 0, bad: 0 };
+      for (let i = 0; i < rows.length; i += 100) {
+        msg(`Восстанавливаю: ${Math.min(i + 100, rows.length)} из ${rows.length}…`);
+        const r = await api("POST", "/admin/restore", { body: { rows: rows.slice(i, i + 100) } });
+        for (const k in tot) tot[k] += r[k] || 0;
+      }
+      msg(`Готово. Восстановлено: <b>${tot.restored}</b> · уже были: ${tot.skipped}${tot.conflicts ? ` · время было занято (сохранены как отменённые): ${tot.conflicts}` : ""}${tot.bad ? ` · не распознано строк: ${tot.bad}` : ""}`);
+      toast("Восстановление завершено"); await loadClients();
+    } catch (err) { toast(err.message, true); msg(esc(err.message)); }
+    lock(false); e.target.value = "";
+  };
+}
+
 // ---------- Настройки ----------
 function settingsView() {
   const c = structuredClone(cfg);
@@ -719,7 +829,9 @@ function settingsView() {
       <div class="two"><label class="f">Номер для перевода<input name="kaspiPhone" value="${esc(c.kaspiPhone)}"></label>
       <label class="f">Получатель (видит клиент при оплате)<input name="kaspiName" value="${esc(c.kaspiName)}"></label></div>
     </div>
-    <button class="btn main block" style="margin-top:16px" id="ss">Сохранить настройки</button></form>`;
+    <button class="btn main block" style="margin-top:16px" id="ss">Сохранить настройки</button></form>
+    <div id="backup"></div>`;
+  backupView();
   $("#addf").onclick = () => {
     c.fields.push({ id: "", locationId: c.locations[0].id, name: "Поле " + (c.fields.length + 1), note: "", priceDay: 10000, priceEvening: 14000, eveningFrom: 18, priceWeekend: 0, active: true });
     $("#fb").insertAdjacentHTML("beforeend", fRow(c.fields.at(-1), c.fields.length - 1));

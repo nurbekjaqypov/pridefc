@@ -143,8 +143,45 @@ const ok = (body) => ({ status: 200, body });
 const err = (status, error) => ({ status, body: { error } });
 const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
 
+// ---------- Google Таблица: одна строка на бронь ----------
+export const SHEET_HEAD = ["ID", "Дата", "Время", "Адрес", "Поле", "Имя", "Телефон", "Сумма", "Предоплата", "Статус", "Источник",
+  "Постоянник", "Заметка", "Создано", "Код поля", "Часы", "Код статуса", "Сумма без скидки", "Серия", "Код адреса", "Части арены"];
+// колонки, которые таблица должна хранить как текст (номера с 1)
+export const SHEET_TEXT_COLS = [1, 2, 3, 7, 14, 15, 16, 17, 19, 20, 21];
+const ST_RU = { hold: "Ждёт оплаты", claimed: "Ждёт проверки", prelim: "Чек прикреплён", paid: "Предоплата получена", unpaid: "Без предоплаты", cancelled: "Отменена", done: "Завершена" };
+const stamp = (ms) => (ms ? new Date(ms + TZ).toISOString().slice(0, 16).replace("T", " ") : "");
+export function toRow(b) {
+  const expired = b.status === "hold" && b.exp && b.exp <= Date.now();
+  return [b.id, b.date, rangeLabel(b.hours), b.locationName || "", b.fieldName || "", b.name || "", b.phone || "",
+    b.total || 0, b.prepay || 0, expired ? "Не оплатил вовремя" : ST_RU[b.status] || b.status, b.source === "site" ? "сайт" : "админ",
+    b.regular ? "да" : "", b.note || "", stamp(b.createdAt), b.fieldId, b.hours.join(","), b.status,
+    b.fullTotal || b.total || 0, b.series || "", b.locationId || "", (b.units || []).join(",")];
+}
+// строка таблицы (объект «заголовок → значение») обратно в бронь
+export function fromRow(o) {
+  const g = (k) => String(o[k] ?? "").trim();
+  let date = g("Дата");
+  const m = date.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (m) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const hours = g("Часы").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const num = (k) => Math.round(+g(k).replace(/[^0-9.]/g, "") || 0);
+  const created = g("Создано") ? Date.parse(g("Создано").replace(" ", "T") + ":00Z") - TZ : NaN;
+  const st = g("Код статуса");
+  const b = {
+    id: g("ID"), date, hours, fieldId: g("Код поля"), fieldName: g("Поле"), locationId: g("Код адреса"), locationName: g("Адрес"),
+    name: g("Имя"), phone: normPhone(g("Телефон")) || g("Телефон"), total: num("Сумма"), prepay: num("Предоплата"),
+    fullTotal: num("Сумма без скидки") || num("Сумма"), status: ST_RU[st] ? st : "unpaid", exp: null,
+    source: g("Источник") === "сайт" ? "site" : "admin", regular: g("Постоянник") === "да", note: g("Заметка"),
+    createdAt: Number.isFinite(created) ? created : Date.now(),
+    ...(g("Серия") ? { series: g("Серия") } : {}), ...(g("Части арены") ? { units: g("Части арены").split(",").filter(Boolean) } : {}),
+  };
+  if (st === "hold") b.exp = b.createdAt; // неоплаченная «держалка» из прошлого — сразу просрочена
+  return /^[a-z0-9]{4,16}$/.test(b.id) && isDate(date) && hours.length && b.fieldId ? b : null;
+}
+
 // store: { get(k), getE(k) -> {data, etag}, set(k, v, {onlyIfNew|onlyIfMatch}) -> {modified}, del(k), list(prefix) -> keys }
-export function createApi(store, { adminPassword, now = () => Date.now() } = {}) {
+export function createApi(store, { adminPassword, now = () => Date.now(), sheet = null } = {}) {
+  const changed = new Map(); // брони, изменённые за этот запрос — уйдут в Google Таблицу
   const getConfig = async () => {
     let saved = (await store.get("config")) || {};
     // Разовое обновление: реальные адреса, поля и цены PRIDE FC. Kaspi, предоплата, скидки и т.п. сохраняются.
@@ -291,10 +328,21 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
       await store.del(`bk/${b.date}/${b.id}`);
       return fail;
     }
+    changed.set(b.id, b);
     return null;
   }
 
-  async function saveBooking(b) { await store.set(`bk/${b.date}/${b.id}`, b); }
+  async function saveBooking(b) { await store.set(`bk/${b.date}/${b.id}`, b); changed.set(b.id, b); }
+
+  async function pushSheet(list) {
+    try {
+      await sheet(list);
+      await store.set("sheet-status", { at: now(), ok: true, n: list.length });
+    } catch (e) {
+      await store.set("sheet-status", { at: now(), ok: false, error: String(e?.message || e).slice(0, 200) });
+      throw e;
+    }
+  }
 
   // ---------- публичные запросы ----------
   const pub = {
@@ -411,6 +459,41 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
       if (days > 93) return err(400, "Период не больше 3 месяцев");
       const all = await Promise.all(Array.from({ length: days }, (_, i) => dayBookings(addDays(q.from, i))));
       return ok({ bookings: all.flat() });
+    },
+
+    "GET /admin/sheet": async () => ok({ configured: !!sheet, last: await store.get("sheet-status") }),
+
+    "POST /admin/sheet-push": async (_q, body) => {
+      if (!sheet) return err(400, "Google Таблица не подключена: добавьте SHEET_URL в Netlify");
+      const list = (body.bookings || []).filter((b) => b && b.id && b.date && Array.isArray(b.hours)).slice(0, 500);
+      try { await pushSheet(list); } catch (e) { return err(502, "Таблица не ответила: " + (e?.message || e)); }
+      return ok({ n: list.length });
+    },
+
+    // восстановление из таблицы: существующие брони не трогаем, недостающие возвращаем
+    "POST /admin/restore": async (_q, body) => {
+      const res = { restored: 0, skipped: 0, conflicts: 0, bad: 0 };
+      const series = {};
+      for (const o of (body.rows || []).slice(0, 200)) {
+        const b = fromRow(o);
+        if (!b) { res.bad++; continue; }
+        if (await store.get(`bk/${b.date}/${b.id}`)) { res.skipped++; continue; }
+        await store.set(`bk/${b.date}/${b.id}`, b);
+        if (live(b) && (await lockSlots(b)) !== null) {
+          await store.set(`bk/${b.date}/${b.id}`, { ...b, status: "cancelled", note: (b.note + " [при восстановлении время было занято]").trim() });
+          res.conflicts++;
+        } else res.restored++;
+        if (b.series) (series[b.series] ||= []).push({ date: b.date, id: b.id });
+        if (b.phone && normPhone(b.phone)) {
+          const c = await store.get(`client/${b.phone}`);
+          await touchClient(b.phone, b.name, { count: (c?.count || 0) + 1, last: b.date > (c?.last || "") ? b.date : c?.last, ...(b.regular ? { regular: true } : {}) });
+        }
+      }
+      for (const [sid, list] of Object.entries(series)) {
+        const old = (await store.get(`series/${sid}`)) || [];
+        await store.set(`series/${sid}`, [...old, ...list.filter((x) => !old.some((y) => y.id === x.id))]);
+      }
+      return ok(res);
     },
 
     "GET /admin/receipt": async (q) => {
@@ -592,12 +675,19 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
     async handle(method, path, query = {}, body = {}, { admin: pass } = {}) {
       const key = `${method} ${path.replace(/\/+$/, "")}`;
       try {
-        if (pub[key]) return await pub[key](query, body);
-        if (admin[key]) {
+        let r;
+        if (pub[key]) r = await pub[key](query, body);
+        else if (admin[key]) {
           if (!adminPassword || pass !== adminPassword) return err(401, "Неверный пароль");
-          return await admin[key](query, body);
+          r = await admin[key](query, body);
+        } else return err(404, "Не найдено");
+        // после любого изменения броней — обновить их строки в Google Таблице (ошибка таблицы бронь не ломает)
+        if (sheet && changed.size) {
+          const list = [...changed.values()];
+          changed.clear();
+          await pushSheet(list).catch(() => {});
         }
-        return err(404, "Не найдено");
+        return r;
       } catch (e) {
         return err(500, "Ошибка сервера: " + (e?.message || e));
       }

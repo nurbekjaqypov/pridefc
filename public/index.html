@@ -54,6 +54,8 @@ function toast(msg, bad) {
 async function init() {
   if (await isDemo()) $("#demo").innerHTML = '<div class="demo">Демо-режим: брони сохраняются только в этом браузере. <a href="admin.html">Админка →</a> (пароль: demo)</div>';
   cfg = await call("GET", "/config");
+  // адрес без включённых полей клиенту не показываем (например, временно отключённый)
+  cfg.locations = cfg.locations.filter((l) => cfg.fields.some((f) => f.locationId === l.id));
   $("#title").innerHTML = esc(cfg.name).replace(/^(.*?)(\s+)(\S+)$/, "$1$2<em>$3</em>");
   $("#sub").textContent = "Футбольные поля · Алматы";
   document.title = cfg.name + " — бронирование";

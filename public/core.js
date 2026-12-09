@@ -29,19 +29,19 @@ export const DEFAULT_CONFIG = {
     { id: "zbf2", locationId: "zh", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "mmf", locationId: "mm", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "mmf2", locationId: "mm", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "utf", locationId: "ut", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
-    { id: "utf2", locationId: "ut", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: true },
+    { id: "utf", locationId: "ut", kind: "football", name: "Поле 1", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: false },
+    { id: "utf2", locationId: "ut", kind: "football", name: "Поле 2", note: "6×6", priceDay: 20000, priceEvening: 25000, eveningFrom: 9, priceWeekend: 0, active: false },
     { id: "zafs", locationId: "za", kind: "futsal", name: "Футзал", note: "Вся арена, паркет", priceDay: 30000, priceEvening: 30000, eveningFrom: 9, priceWeekend: 0, active: true, units: ["zav1", "zav2", "zav3"] },
     { id: "zav1", locationId: "za", kind: "volleyball", name: "Волейбол 1", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav2", locationId: "za", kind: "volleyball", name: "Волейбол 2", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
     { id: "zav3", locationId: "za", kind: "volleyball", name: "Волейбол 3", priceDay: 15000, priceEvening: 15000, eveningFrom: 9, priceWeekend: 0, active: true },
   ],
-  v: 6,
+  v: 7,
 };
 
 const TZ = 5 * 3600e3; // Алматы, UTC+5
 
-export const CONFIG_V = 6;
+export const CONFIG_V = 7;
 
 // Особенности площадок — показываются клиенту иконками в карточке адреса.
 export const FEATURES = {
@@ -185,6 +185,11 @@ export function createApi(store, { adminPassword, now = () => Date.now() } = {})
         locations: saved.locations.map((l) => (links[l.id] ? { ...l, kaspiLink: links[l.id] } : l)),
         fields: saved.fields.map((f) => (f.note === "7×7" ? { ...f, note: "6×6" } : f)),
       };
+      await store.set("config", saved);
+    }
+    if (saved.fields && saved.v === 6) {
+      // v7: Утемисова 2/6 временно отключена (включить — галочка «Вкл» у её полей в настройках)
+      saved = { ...saved, v: 7, fields: saved.fields.map((f) => (f.locationId === "ut" ? { ...f, active: false } : f)) };
       await store.set("config", saved);
     }
     const c = { ...DEFAULT_CONFIG, ...saved, fields: saved.fields || DEFAULT_CONFIG.fields, locations: saved.locations?.length ? saved.locations : DEFAULT_CONFIG.locations };

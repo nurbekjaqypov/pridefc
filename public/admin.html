@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="style.css">
 <style>
   .nav { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .nav[hidden] { display: none; }
   .nav button { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 14px; }
   .nav button.on { background: var(--sel-bg); color: var(--sel-ink); border-color: transparent; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
   @media (hover: hover) { .nav button:hover:not(.on) { color: var(--text); border-color: var(--line-2); } }
@@ -368,7 +369,7 @@ function bookingCard(b) {
   const r = b.receipt;
   const rc = r ? `<div class="card rc" style="padding:14px;margin-bottom:14px">
       <b>Чек</b>${r.amount != null ? `<div class="muted" style="font-size:13px;margin-top:4px">Сумма ${money(r.amount)} · ${esc(r.recipient || "—")} · ${esc(r.datetime || "—")} · № ${esc(r.number || "—")}</div>` : ""}
-      <div class="checks" style="margin-top:6px">${(r.checks || []).map((c) => `<div class="${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</div>`).join("")}</div>
+      ${r.checks?.length ? `<div class="checks" style="margin-top:6px">${r.checks.map((c) => `<div class="${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</div>`).join("")}</div>` : ""}
       <button class="btn small" id="showrc" style="margin-top:8px">Посмотреть чек</button><div id="rcbox"></div></div>` : "";
   modal(`<h3>${c?.regular ? "★ " : ""}${esc(b.name)}</h3>
     <p style="margin-top:-8px"><span class="pill ${b.expired ? "expired" : b.status}">${b.expired ? "Не оплатил вовремя" : STATUS[b.status]}</span>
